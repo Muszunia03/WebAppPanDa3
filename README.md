@@ -202,12 +202,15 @@ Nie znaleziono strony.
 
 ## Struktura projektu
 ```
-app/              kod aplikacji (main.py, templates/, static/)
-tests/            testy aplikacji (na tym etapie puste)
-.env.example      szablon konfiguracji
-.gitignore        pliki wykluczone z repozytorium
-requirements.txt  zależności wraz z wersjami
-README.md         dokumentacja
+.github/workflows/ci.yml   konfiguracja pipeline'u CI (testy + bezpieczeństwo)
+WebAppPanDa3/app/          kod aplikacji (main.py, templates/, static/)
+WebAppPanDa3/tests/        testy automatyczne (pytest)
+.env.example               szablon konfiguracji
+.gitignore                 pliki wykluczone z repozytorium
+requirements.txt           zależności aplikacji wraz z wersjami
+requirements-security.txt  narzędzia kontroli bezpieczeństwa wraz z wersjami
+SECURITY_REPORT.md         raport z kontroli bezpieczeństwa
+README.md                  dokumentacja
 ```
 
 ## Testy
@@ -228,17 +231,48 @@ Testy nie wymagają pliku `.env`, ręcznej interakcji ani internetu. Działają 
 | `tests/test_security.py` | scenariusze bezpieczeństwa: dostęp do cudzych zasobów (403), złośliwe pliki, brak tokenu CSRF |
 | `tests/test_health.py` | test endpointu `/health` (kod 200 i `{"status": "ok"}`) |
 
+## Kontrola bezpieczeństwa
+W projekcie wdrożono statyczną analizę kodu pod kątem bezpieczeństwa (SAST) oraz skanowanie zewnętrznych bibliotek (SCA).
+
+### Wykorzystane narzędzia
+- **Bandit (`1.9.4`)** – linter bezpieczeństwa dla Pythona, wykrywający niebezpieczne konstrukcje w kodzie, słabą kryptografię, wycieki sekretów i błędne konfiguracje.
+- **pip-audit (`2.10.1`)** – narzędzie SCA sprawdzające zewnętrzne zależności z `requirements.txt` w bazach znanych podatności (CVE/GHSA).
+
+Wersje narzędzi zapisano w pliku `requirements-security.txt`.
+
+### Co jest analizowane
+- **Kod źródłowy aplikacji (`WebAppPanDa3/app`)** – skanowany narzędziem Bandit. Katalog z testami (`WebAppPanDa3/tests`) jest wyłączony ze skanowania produkcyjnego ze względu na użycie `assert` oraz danych testowych w fixture'ach.
+- **Zależności projektu (`requirements.txt`)** – skanowane narzędziem `pip-audit` pod kątem znanych luk bezpieczeństwa.
+
+### Jak uruchomić analizy lokalnie
+Z katalogu głównego projektu, przy aktywnym środowisku wirtualnym:
+1. Zainstaluj narzędzia bezpieczeństwa:
+   ```
+   pip install -r requirements-security.txt
+   ```
+2. Uruchom analizę kodu (Bandit):
+   ```
+   bandit -r WebAppPanDa3/app
+   ```
+3. Uruchom skanowanie zależności (pip-audit):
+   ```
+   pip-audit -r requirements.txt
+   ```
+
+### Kiedy narzędzia uruchamiają się w CI
+Oba narzędzia są zintegrowane z pipeline'em GitHub Actions (`.github/workflows/ci.yml`) w osobnym zadaniu `security` i uruchamiają się automatycznie przy każdym zdarzeniu `push` oraz `pull_request`. Wykrycie podatności w kodzie lub zależnościach kończy pipeline błędem.
+
+
 ## Ciągła integracja (CI)
 ![CI](https://github.com/Muszunia03/WebAppPanDa3/actions/workflows/ci.yml/badge.svg)
 
 Narzędzie: **GitHub Actions**. Plik konfiguracyjny: `.github/workflows/ci.yml`.
 
-Pipeline uruchamia się automatycznie po każdym `push` i każdym `pull request`. Działa na runnerze `ubuntu-latest` i wykonuje kolejno:
-1. pobranie kodu z repozytorium (`actions/checkout`),
-2. przygotowanie środowiska: instalacja Pythona 3.14 (`actions/setup-python`) oraz zależności z `requirements.txt`,
-3. uruchomienie wszystkich testów poleceniem `python -m pytest`.
+Pipeline uruchamia się automatycznie po każdym `push` i każdym `pull request`. Działa na runnerze `ubuntu-latest` i wykonuje dwa równoległe zadania:
+1. **Testy (`pytest`)** – pobiera kod (`actions/checkout`), instaluje Pythona 3.14 (`actions/setup-python`) i zależności z `requirements.txt`, a następnie uruchamia `python -m pytest`.
+2. **Kontrola bezpieczeństwa (`Bandit + pip-audit`)** – pobiera kod, instaluje narzędzia z `requirements-security.txt`, uruchamia analizę kodu `bandit -r WebAppPanDa3/app` oraz skanowanie zależności `pip-audit -r requirements.txt`.
 
-Wynik widać w zakładce **Actions** oraz przy commicie i pull requeście: zielony znacznik, gdy wszystkie testy przechodzą, czerwony krzyżyk, gdy którykolwiek test nie przechodzi. Kod, przy którym pipeline kończy się błędem, nie powinien być scalany do głównej gałęzi.
+Wynik widać w zakładce **Actions** oraz przy commicie i pull requeście: zielony znacznik, gdy wszystkie testy i skany bezpieczeństwa przechodzą, czerwony krzyżyk, gdy którekolwiek zadanie wykryje błąd lub podatność. Kod, przy którym pipeline kończy się błędem, nie powinien być scalany do głównej gałęzi.
 
 ### Jak sprawdzono działanie
 - Po `push` z poprawnym kodem pipeline kończy się powodzeniem (17 testów przechodzi).

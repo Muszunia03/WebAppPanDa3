@@ -1,11 +1,9 @@
 name: CI
 
-# Zdarzenia uruchamiające pipeline: każdy push (na dowolną gałąź) i każdy pull request
 on:
   push:
   pull_request:
 
-# Minimalne uprawnienia: pipeline tylko czyta kod repozytorium
 permissions:
   contents: read
 
@@ -31,3 +29,31 @@ jobs:
 
       - name: Uruchomienie testów
         run: python -m pytest
+
+  security:
+    name: Kontrola bezpieczeństwa (Bandit + pip-audit)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Pobranie kodu z repozytorium
+        uses: actions/checkout@v6
+
+      - name: Instalacja Pythona
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-security.txt
+
+      - name: Instalacja narzędzi bezpieczeństwa
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-security.txt
+
+      - name: Analiza statyczna kodu (Bandit)
+        run: bandit -r WebAppPanDa3/app
+
+      - name: Skanowanie zależności (pip-audit)
+        run: pip-audit -r requirements.txt
