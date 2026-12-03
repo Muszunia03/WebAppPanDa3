@@ -262,6 +262,7 @@ Z katalogu głównego projektu, przy aktywnym środowisku wirtualnym:
 ### Kiedy narzędzia uruchamiają się w CI
 Oba narzędzia są zintegrowane z pipeline'em GitHub Actions (`.github/workflows/ci.yml`) w osobnym zadaniu `security` i uruchamiają się automatycznie przy każdym zdarzeniu `push` oraz `pull_request`. Wykrycie podatności w kodzie lub zależnościach kończy pipeline błędem.
 
+- Na osobnej gałęzi (`test-security-ci`) wprowadzono tymczasową podatność w kodzie (wywołanie `eval` w `WebAppPanDa3/app/main.py`). Pipeline uruchomił się automatycznie — testy `pytest` przeszły, a zadanie `security` wykryło problem (`B307`) i zakończyło się błędem. Gałąź testowa została usunięta i nie trafiła do głównej gałęzi.
 
 ## Ciągła integracja (CI)
 ![CI](https://github.com/Muszunia03/WebAppPanDa3/actions/workflows/ci.yml/badge.svg)
