@@ -1,49 +1,112 @@
 {% extends "base.html" %}
-{% block title %}Kartoteka: {{ pet.name }}{% endblock %}
+{% block title %}Kartoteka: {{ pet.name }} — PanDa3{% endblock %}
 
 {% block content %}
-<p><a href="/dashboard">&larr; Wróć do panelu</a></p>
+<a href="/dashboard" class="back-link">&larr; Wróć do panelu</a>
 
-<h2>Kartoteka: {{ pet.name }}</h2>
-{% if pet.image_filename %}
-    <img src="{{ url_for('static', filename='avatars/' ~ pet.image_filename) }}" alt="" width="120">
-{% endif %}
-<p>Gatunek: {{ pet.species }}</p>
+<section class="card" style="margin-bottom: 1.5rem;">
+    <div class="patient-header" style="margin-bottom: 0;">
+        <div class="patient-identity">
+            {% if pet.image_filename %}
+                <img class="avatar avatar-lg" src="{{ url_for('static', filename='avatars/' ~ pet.image_filename) }}" alt="{{ pet.name }}">
+            {% else %}
+                <div class="avatar-placeholder avatar-lg" aria-hidden="true">{{ pet.name[0]|upper }}</div>
+            {% endif %}
+            <div>
+                <h1>Kartoteka: {{ pet.name }}</h1>
+                <span class="badge badge-species">{{ pet.species }}</span>
+            </div>
+        </div>
+        <span class="badge badge-vet">Tryb lekarza</span>
+    </div>
+</section>
 
-<h3>Dokumenty</h3>
-<ul>
-    {% for doc in documents %}
-        <li>{{ doc.original_filename }}
-            <a href="/vet/download/{{ current_code }}/{{ doc.id }}">Pobierz</a></li>
+<div class="detail-grid">
+    <section class="card">
+        <div class="card-header">
+            <h2 class="card-title">Dokumenty pacjenta</h2>
+            <span class="badge badge-species">{{ documents|length }}</span>
+        </div>
+
+        {% if documents %}
+            <ul class="item-list" style="margin-bottom: 0;">
+                {% for doc in documents %}
+                    {% set ext = doc.original_filename.rsplit('.', 1)[1] if '.' in doc.original_filename else 'plik' %}
+                    <li class="item-row">
+                        <div class="item-main">
+                            <span class="badge badge-file">{{ ext }}</span>
+                            <span class="item-name">{{ doc.original_filename }}</span>
+                        </div>
+                        <div class="item-actions">
+                            <a href="/vet/download/{{ current_code }}/{{ doc.id }}" class="btn btn-secondary btn-sm">Pobierz</a>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="muted-note">Brak załączonych dokumentów.</p>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <h2 class="card-title">Dodaj wpis z wizyty</h2>
+        </div>
+
+        <form action="/vet/add_record/{{ current_code }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label for="vet-diagnosis">Diagnoza i zalecenia</label>
+                <textarea id="vet-diagnosis" name="diagnosis" rows="4" maxlength="5000" placeholder="Opisz przebieg badania, diagnozę oraz zalecenia..." required></textarea>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="vet-weight">Waga (kg)</label>
+                    <input id="vet-weight" type="number" name="weight" step="any" min="0.01" max="999.9" inputmode="decimal" placeholder="np. 12.5" data-positive-decimal>
+                </div>
+                <div class="form-group">
+                    <label for="vet-temp">Temperatura (&deg;C)</label>
+                    <input id="vet-temp" type="number" name="temperature" step="any" min="30" max="45" inputmode="decimal" placeholder="np. 38.5" data-positive-decimal>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Zapisz wpis w kartotece</button>
+        </form>
+    </section>
+</div>
+
+<section class="card">
+    <div class="card-header">
+        <h2 class="card-title">Historia medyczna</h2>
+        <span class="badge badge-species">{{ records|length }}</span>
+    </div>
+
+    {% if records %}
+        <div class="timeline">
+            {% for r in records %}
+                <article class="record-card">
+                    <div class="record-head">
+                        <span class="record-vet">lek. {{ r.vet.first_name }} {{ r.vet.last_name }}</span>
+                        <span>{{ r.date.strftime('%Y-%m-%d %H:%M') }}</span>
+                    </div>
+                    <p class="record-diagnosis">{{ r.diagnosis }}</p>
+                    {% if r.weight is not none or r.temperature is not none %}
+                        <div class="vitals">
+                            {% if r.weight is not none %}
+                                <span class="vital-pill">Waga: <strong>{{ r.weight }} kg</strong></span>
+                            {% endif %}
+                            {% if r.temperature is not none %}
+                                <span class="vital-pill">Temperatura: <strong>{{ r.temperature }} &deg;C</strong></span>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
     {% else %}
-        <li>Brak dokumentów.</li>
-    {% endfor %}
-</ul>
-
-<hr>
-<h3>Historia medyczna</h3>
-<ul>
-    {% for r in records %}
-        <li>
-            {{ r.date.strftime('%Y-%m-%d %H:%M') }}, lek. {{ r.vet.first_name }} {{ r.vet.last_name }}:
-            {{ r.diagnosis }}
-            {% if r.weight %} | waga: {{ r.weight }} kg{% endif %}
-            {% if r.temperature %} | temp.: {{ r.temperature }} °C{% endif %}
-        </li>
-    {% else %}
-        <li>Brak wpisów.</li>
-    {% endfor %}
-</ul>
-
-<h3>Dodaj wpis z wizyty</h3>
-<form action="/vet/add_record/{{ current_code }}" method="POST">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-    <p><label>Diagnoza:<br>
-        <textarea name="diagnosis" rows="4" cols="50" maxlength="5000" required></textarea></label></p>
-    <p><label>Waga (kg):
-        <input type="text" name="weight" maxlength="7"></label></p>
-    <p><label>Temperatura (°C):
-        <input type="text" name="temperature" maxlength="5"></label></p>
-    <button type="submit">Dodaj wpis</button>
-</form>
+        <p class="muted-note">Brak wcześniejszych wpisów w historii medycznej.</p>
+    {% endif %}
+</section>
 {% endblock %}

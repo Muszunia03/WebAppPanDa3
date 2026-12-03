@@ -71,6 +71,7 @@ limiter = Limiter(
 login_manager = LoginManager(app)
 login_manager.login_view = 'login'
 
+
 class User(db.Model, UserMixin):
     id = db.Column(db.Integer, primary_key=True)
     first_name = db.Column(db.String(50), nullable=False)
@@ -117,6 +118,7 @@ class AccessCode(db.Model):
     pet_id = db.Column(db.Integer, db.ForeignKey('pet.id'), nullable=False)
     expires_at = db.Column(db.DateTime, nullable=False)
 
+
 with app.app_context():
     db.create_all()
 
@@ -130,6 +132,15 @@ def load_user(user_id):
 def make_session_permanent():
     if request.endpoint not in ('static', 'health'):
         session.permanent = True
+
+
+@app.after_request
+def set_security_headers(response):
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['X-Frame-Options'] = 'DENY'
+    response.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+    return response
+
 
 def get_extension(filename):
     return filename.rsplit('.', 1)[1].lower() if '.' in filename else ''
@@ -167,6 +178,7 @@ def save_upload(file_storage, folder):
     stored = f"{uuid.uuid4()}_{original}"
     file_storage.save(os.path.join(folder, stored))
     return stored, original
+
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 PWZ_RE = re.compile(r"^\d{5,10}$")
@@ -210,6 +222,7 @@ def get_valid_access_code(code):
         return None
     return access
 
+
 def render_dashboard(status=200):
     if current_user.role == 'owner':
         pets = Pet.query.filter_by(owner_id=current_user.id).all()
@@ -219,7 +232,7 @@ def render_dashboard(status=200):
 
 def render_pet_page(pet, status=200):
     documents = Document.query.filter_by(pet_id=pet.id).all()
-    codes = AccessCode.query.filter_by(pet_id=pet.id).all()
+    codes = AccessCode.query.filter_by(pet_id=pet.id).order_by(AccessCode.expires_at.desc()).all()
     records = MedicalRecord.query.filter_by(pet_id=pet.id).order_by(MedicalRecord.date.desc()).all()
     return render_template('pet_detail.html', pet=pet, documents=documents,
                            codes=codes, records=records, now=utcnow()), status
@@ -231,6 +244,7 @@ def render_vet_pet_page(pet, code, status=200):
     return render_template('vet_pet_detail.html', pet=pet, documents=documents,
                            records=records, current_code=code), status
 
+
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -240,6 +254,7 @@ def index():
 @limiter.exempt
 def health():
     return jsonify({"status": "ok"}), 200
+
 
 @app.route('/register', methods=['GET', 'POST'])
 def register():
@@ -253,11 +268,11 @@ def register():
 
         error = validate_registration(email, password, first_name, last_name, role, pwz_number)
         if error:
-            flash(error)
+            flash(error, 'error')
             return render_template('register.html'), 400
 
         if User.query.filter_by(email=email).first():
-            flash('Taki email jest już w bazie.')
+            flash('Taki email jest już w bazie.', 'error')
             return render_template('register.html'), 409
 
         new_user = User(
@@ -271,7 +286,7 @@ def register():
         db.session.add(new_user)
         db.session.commit()
 
-        flash('Konto utworzone! Możesz się zalogować.')
+        flash('Konto utworzone! Możesz się zalogować.', 'success')
         return redirect(url_for('login'))
 
     return render_template('register.html')
@@ -288,7 +303,7 @@ def login():
         password = request.form.get('password') or ''
 
         if not email or not password:
-            flash('Podaj email i hasło.')
+            flash('Podaj email i hasło.', 'error')
             return render_template('login.html'), 400
 
         user = User.query.filter_by(email=email).first()
@@ -296,7 +311,7 @@ def login():
             login_user(user)
             return redirect(url_for('dashboard'))
 
-        flash('Błędny email lub hasło.')
+        flash('Błędny email lub hasło.', 'error')
         return render_template('login.html'), 401
 
     return render_template('login.html')
@@ -307,6 +322,7 @@ def login():
 def logout():
     logout_user()
     return redirect(url_for('index'))
+
 
 @app.route('/dashboard')
 @login_required
@@ -322,7 +338,7 @@ def add_pet():
 
     name, species, error = read_pet_form()
     if error:
-        flash(error)
+        flash(error, 'error')
         return render_dashboard(400)
 
     filename = None
@@ -330,7 +346,7 @@ def add_pet():
     if image_file and image_file.filename != '':
         error = validate_upload(image_file, IMAGE_EXTENSIONS)
         if error:
-            flash(error)
+            flash(error, 'error')
             return render_dashboard(400)
         filename, _ = save_upload(image_file, app.config['AVATAR_FOLDER'])
 
@@ -338,7 +354,7 @@ def add_pet():
     db.session.add(new_pet)
     db.session.commit()
 
-    flash('Zwierzak został dodany!')
+    flash('Zwierzak został dodany!', 'success')
     return redirect(url_for('dashboard'))
 
 
@@ -353,22 +369,22 @@ def view_pet(pet_id):
     if request.method == 'POST':
         file = request.files.get('document')
         if file is None:
-            flash('Brak pliku w formularzu.')
+            flash('Brak pliku w formularzu.', 'error')
             return render_pet_page(pet, 400)
         if file.filename == '':
-            flash('Nie wybrano żadnego pliku.')
+            flash('Nie wybrano żadnego pliku.', 'error')
             return render_pet_page(pet, 400)
 
         error = validate_upload(file)
         if error:
-            flash(error)
+            flash(error, 'error')
             return render_pet_page(pet, 400)
 
         stored, original = save_upload(file, app.config['UPLOAD_FOLDER'])
         db.session.add(Document(filename=stored, original_filename=original, pet_id=pet.id))
         db.session.commit()
 
-        flash('Dokument został bezpiecznie wgrany!')
+        flash('Dokument został bezpiecznie wgrany!', 'success')
         return redirect(url_for('view_pet', pet_id=pet.id))
 
     return render_pet_page(pet)
@@ -383,23 +399,34 @@ def edit_pet(pet_id):
 
     name, species, error = read_pet_form()
     if error:
-        flash(error)
+        flash(error, 'error')
         return render_pet_page(pet, 400)
+
+    image_file = request.files.get('pet_image')
+    if image_file and image_file.filename != '':
+        error = validate_upload(image_file, IMAGE_EXTENSIONS)
+        if error:
+            flash(error, 'error')
+            return render_pet_page(pet, 400)
+        old_image = pet.image_filename
+        filename, _ = save_upload(image_file, app.config['AVATAR_FOLDER'])
+        pet.image_filename = filename
+        remove_file(app.config['AVATAR_FOLDER'], old_image)
 
     pet.name = name
     pet.species = species
     db.session.commit()
 
-    flash('Dane pacjenta zostały zaktualizowane.')
+    flash('Dane pacjenta zostały zaktualizowane.', 'success')
     return redirect(url_for('view_pet', pet_id=pet.id))
 
 
 @app.route('/delete_pet/<int:pet_id>', methods=['POST'])
 @login_required
 def delete_pet(pet_id):
-    pet = db.get_or_404(Pet, pet_id)
+    pet = db.session.get(Pet, pet_id)
 
-    if pet.owner_id != current_user.id:
+    if not pet or pet.owner_id != current_user.id:
         return "Brak dostępu! To nie jest twój zwierzak.", 403
 
     remove_file(app.config['AVATAR_FOLDER'], pet.image_filename)
@@ -408,8 +435,9 @@ def delete_pet(pet_id):
 
     db.session.delete(pet)
     db.session.commit()
-    flash('Zwierzak i wszystkie powiązane z nim pliki zostały usunięte!')
+    flash('Zwierzak i wszystkie powiązane z nim pliki zostały usunięte!', 'success')
     return redirect(url_for('dashboard'))
+
 
 @app.route('/download/<int:doc_id>')
 @login_required
@@ -440,8 +468,9 @@ def delete_document(doc_id):
     remove_file(app.config['UPLOAD_FOLDER'], doc.filename)
     db.session.delete(doc)
     db.session.commit()
-    flash('Dokument medyczny został usunięty.')
+    flash('Dokument medyczny został usunięty.', 'success')
     return redirect(url_for('view_pet', pet_id=pet.id))
+
 
 @app.route('/generate_code/<int:pet_id>', methods=['POST'])
 @login_required
@@ -463,7 +492,7 @@ def generate_code(pet_id):
     db.session.add(new_code)
     db.session.commit()
 
-    flash(f'Wygenerowano nowy kod ważny przez {hours}h: {random_code}')
+    flash(f'Wygenerowano nowy kod ważny przez {hours}h: {random_code}', 'success')
     return redirect(url_for('view_pet', pet_id=pet.id))
 
 
@@ -480,8 +509,9 @@ def revoke_code(code_id):
 
     db.session.delete(code_obj)
     db.session.commit()
-    flash('Kod został pomyślnie odwołany.')
+    flash('Kod został pomyślnie odwołany.', 'success')
     return redirect(url_for('view_pet', pet_id=pet.id))
+
 
 @app.route('/vet/access', methods=['POST'])
 @login_required
@@ -492,11 +522,11 @@ def vet_access():
 
     code_input = (request.form.get('code') or '').strip()
     if not code_input:
-        flash('Podaj kod dostępu.')
+        flash('Podaj kod dostępu.', 'error')
         return render_dashboard(400)
 
     if not get_valid_access_code(code_input):
-        flash('Podany kod jest nieprawidłowy lub już wygasł.')
+        flash('Podany kod jest nieprawidłowy lub już wygasł.', 'error')
         return render_dashboard(403)
 
     return redirect(url_for('vet_view_pet', code=code_input))
@@ -510,7 +540,7 @@ def vet_view_pet(code):
 
     access = get_valid_access_code(code)
     if not access:
-        flash('Sesja dostępu wygasła.')
+        flash('Sesja dostępu wygasła.', 'error')
         return render_dashboard(403)
 
     pet = db.session.get(Pet, access.pet_id)
@@ -551,27 +581,28 @@ def vet_add_record(code):
     temp_raw = (request.form.get('temperature') or '').strip().replace(',', '.')
 
     if not diagnosis or len(diagnosis) > 5000:
-        flash('Diagnoza jest wymagana (max 5000 znaków).')
+        flash('Diagnoza jest wymagana (max 5000 znaków).', 'error')
         return render_vet_pet_page(pet, code, 400)
 
     try:
         weight = float(weight_raw) if weight_raw else None
         temperature = float(temp_raw) if temp_raw else None
     except ValueError:
-        flash('Waga i temperatura muszą być liczbami.')
+        flash('Waga i temperatura muszą być liczbami.', 'error')
         return render_vet_pet_page(pet, code, 400)
 
     if (weight is not None and not 0 < weight < 1000) or \
        (temperature is not None and not 30 <= temperature <= 45):
-        flash('Waga lub temperatura poza dopuszczalnym zakresem.')
+        flash('Waga lub temperatura poza dopuszczalnym zakresem.', 'error')
         return render_vet_pet_page(pet, code, 400)
 
     db.session.add(MedicalRecord(diagnosis=diagnosis, weight=weight, temperature=temperature,
                                  pet_id=access.pet_id, vet_id=current_user.id))
     db.session.commit()
 
-    flash('Pomyślnie dodano nowy wpis medyczny do kartoteki.')
+    flash('Pomyślnie dodano nowy wpis medyczny do kartoteki.', 'success')
     return redirect(url_for('vet_view_pet', code=code))
+
 
 @app.errorhandler(CSRFError)
 def csrf_error(e):

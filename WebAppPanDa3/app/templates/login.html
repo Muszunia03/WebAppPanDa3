@@ -1,23 +1,33 @@
 {% extends "base.html" %}
-{% block title %}Logowanie{% endblock %}
+{% block title %}Logowanie — PanDa3{% endblock %}
 
 {% block content %}
-<h1>Logowanie</h1>
+<div class="auth-wrapper">
+    <div class="card">
+        <div class="auth-header">
+            <h1>Witaj ponownie</h1>
+            <p>Zaloguj się do swojego konta PanDa3</p>
+        </div>
 
-<form method="POST" action="/login">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <form method="POST" action="/login">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-    <p>
-        <label>Email:<br>
-        <input type="email" name="email" required></label>
-    </p>
-    <p>
-        <label>Hasło:<br>
-        <input type="password" name="password" required></label>
-    </p>
+            <div class="form-group">
+                <label for="login-email">Adres e-mail</label>
+                <input id="login-email" type="email" name="email" autocomplete="email" placeholder="jan@example.com" required>
+            </div>
 
-    <button type="submit">Zaloguj się</button>
-</form>
+            <div class="form-group">
+                <label for="login-password">Hasło</label>
+                <input id="login-password" type="password" name="password" autocomplete="current-password" required>
+            </div>
 
-<p>Nie masz konta? <a href="/register">Zarejestruj się</a></p>
+            <button type="submit" class="btn btn-primary btn-block">Zaloguj się</button>
+        </form>
+
+        <div class="auth-footer">
+            Nie masz jeszcze konta? <a href="/register">Zarejestruj się</a>
+        </div>
+    </div>
+</div>
 {% endblock %}

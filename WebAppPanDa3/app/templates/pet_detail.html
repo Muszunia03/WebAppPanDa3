@@ -1,89 +1,178 @@
 {% extends "base.html" %}
-{% block title %}{{ pet.name }}{% endblock %}
+{% block title %}{{ pet.name }} — PanDa3{% endblock %}
 
 {% block content %}
-<p><a href="/dashboard">&larr; Wróć do panelu</a></p>
+<a href="/dashboard" class="back-link">&larr; Wróć do panelu</a>
 
-<h2>{{ pet.name }}</h2>
-{% if pet.image_filename %}
-    <img src="{{ url_for('static', filename='avatars/' ~ pet.image_filename) }}" alt="" width="120">
-{% endif %}
-<p>Gatunek: {{ pet.species }}</p>
+<section class="card" style="margin-bottom: 1.5rem;">
+    <div class="patient-header">
+        <div class="patient-identity">
+            {% if pet.image_filename %}
+                <img class="avatar avatar-lg" src="{{ url_for('static', filename='avatars/' ~ pet.image_filename) }}" alt="{{ pet.name }}">
+            {% else %}
+                <div class="avatar-placeholder avatar-lg" aria-hidden="true">{{ pet.name[0]|upper }}</div>
+            {% endif %}
+            <div>
+                <h1>{{ pet.name }}</h1>
+                <span class="badge badge-species">{{ pet.species }}</span>
+            </div>
+        </div>
+    </div>
 
-<h3>Edytuj dane</h3>
-<form action="/edit_pet/{{ pet.id }}" method="POST">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-    <label>Imię:</label>
-    <input type="text" name="name" value="{{ pet.name }}" maxlength="100" required>
-    <label>Gatunek:</label>
-    <input type="text" name="species" value="{{ pet.species }}" maxlength="50" required>
-    <button type="submit">Zapisz</button>
-</form>
+    <details class="edit-drawer">
+        <summary>Edytuj dane pacjenta lub zmień zdjęcie</summary>
+        <form action="/edit_pet/{{ pet.id }}" method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-<hr>
-<h3>Dokumenty</h3>
-<ul>
-    {% for doc in documents %}
-        <li>
-            {{ doc.original_filename }}
-            <a href="/download/{{ doc.id }}">Pobierz</a>
-            <form action="/delete_document/{{ doc.id }}" method="POST" style="display:inline;">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                <button type="submit" onclick="return confirm('Usunąć dokument?');">Usuń</button>
-            </form>
-        </li>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="edit-name">Imię</label>
+                    <input id="edit-name" type="text" name="name" value="{{ pet.name }}" maxlength="100" required>
+                </div>
+                <div class="form-group">
+                    <label for="edit-species">Gatunek</label>
+                    <input id="edit-species" type="text" name="species" value="{{ pet.species }}" maxlength="50" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="edit-image">Nowe zdjęcie (opcjonalnie, JPG/PNG)</label>
+                <input id="edit-image" type="file" name="pet_image" accept=".jpg,.jpeg,.png">
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-sm">Zapisz zmiany</button>
+        </form>
+    </details>
+</section>
+
+<div class="detail-grid">
+    <section class="card">
+        <div class="card-header">
+            <h2 class="card-title">Dokumenty medyczne</h2>
+            <span class="badge badge-species">{{ documents|length }}</span>
+        </div>
+
+        {% if documents %}
+            <ul class="item-list">
+                {% for doc in documents %}
+                    {% set ext = doc.original_filename.rsplit('.', 1)[1] if '.' in doc.original_filename else 'plik' %}
+                    <li class="item-row">
+                        <div class="item-main">
+                            <span class="badge badge-file">{{ ext }}</span>
+                            <span class="item-name">{{ doc.original_filename }}</span>
+                        </div>
+                        <div class="item-actions">
+                            <a href="/download/{{ doc.id }}" class="btn btn-secondary btn-sm">Pobierz</a>
+                            <form action="/delete_document/{{ doc.id }}" method="POST" class="inline-form" data-confirm="Usunąć ten dokument?">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-danger-ghost btn-sm">Usuń</button>
+                            </form>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="muted-note" style="margin-bottom: 1.1rem;">Brak wgranych dokumentów.</p>
+        {% endif %}
+
+        <form action="/pet/{{ pet.id }}" method="POST" enctype="multipart/form-data" class="upload-box">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label for="doc-upload">Dodaj nowy dokument</label>
+                <input id="doc-upload" type="file" name="document" accept=".pdf,.jpg,.jpeg,.png" required>
+                <span class="field-hint">Formaty: PDF, JPG, PNG (maks. 5 MB).</span>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Wgraj dokument</button>
+        </form>
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <h2 class="card-title">Kody dostępu dla weterynarza</h2>
+        </div>
+
+        <form action="/generate_code/{{ pet.id }}" method="POST" class="inline-bar">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="form-group">
+                <label for="expires-in">Czas ważności kodu</label>
+                <select id="expires-in" name="expires_in">
+                    <option value="1">1 godzina</option>
+                    <option value="24" selected>24 godziny</option>
+                    <option value="168">7 dni</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Wygeneruj kod</button>
+        </form>
+
+        {% if codes %}
+            <ul class="item-list" style="margin-bottom: 0;">
+                {% for code in codes %}
+                    {% set expired = code.expires_at < now %}
+                    <li class="item-row">
+                        <div class="code-meta">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                                <code class="code-chip">{{ code.code }}</code>
+                                <span class="badge {{ 'badge-expired' if expired else 'badge-active' }}">
+                                    {{ 'Wygasł' if expired else 'Aktywny' }}
+                                </span>
+                            </div>
+                            <span class="code-expiry">
+                                {% if expired %}
+                                    Wygasł {{ code.expires_at.strftime('%Y-%m-%d %H:%M') }} UTC
+                                {% else %}
+                                    Ważny do {{ code.expires_at.strftime('%Y-%m-%d %H:%M') }} UTC
+                                {% endif %}
+                            </span>
+                        </div>
+
+                        <div class="item-actions">
+                            {% if not expired %}
+                                <button type="button" class="btn btn-secondary btn-sm" data-copy="{{ code.code }}">Kopiuj</button>
+                            {% endif %}
+                            <form action="/revoke_code/{{ code.id }}" method="POST" class="inline-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-danger-ghost btn-sm">Odwołaj</button>
+                            </form>
+                        </div>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="muted-note">Brak wygenerowanych kodów dostępu.</p>
+        {% endif %}
+    </section>
+</div>
+
+<section class="card">
+    <div class="card-header">
+        <h2 class="card-title">Historia medyczna</h2>
+        <span class="badge badge-species">{{ records|length }}</span>
+    </div>
+
+    {% if records %}
+        <div class="timeline">
+            {% for r in records %}
+                <article class="record-card">
+                    <div class="record-head">
+                        <span class="record-vet">lek. {{ r.vet.first_name }} {{ r.vet.last_name }}</span>
+                        <span>{{ r.date.strftime('%Y-%m-%d %H:%M') }}</span>
+                    </div>
+                    <p class="record-diagnosis">{{ r.diagnosis }}</p>
+                    {% if r.weight is not none or r.temperature is not none %}
+                        <div class="vitals">
+                            {% if r.weight is not none %}
+                                <span class="vital-pill">Waga: <strong>{{ r.weight }} kg</strong></span>
+                            {% endif %}
+                            {% if r.temperature is not none %}
+                                <span class="vital-pill">Temperatura: <strong>{{ r.temperature }} &deg;C</strong></span>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </article>
+            {% endfor %}
+        </div>
     {% else %}
-        <li>Brak dokumentów.</li>
-    {% endfor %}
-</ul>
-
-<form action="/pet/{{ pet.id }}" method="POST" enctype="multipart/form-data">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-    <label>Dodaj dokument (PDF, JPG, PNG, max 5 MB):</label>
-    <input type="file" name="document" accept=".pdf,.jpg,.jpeg,.png" required>
-    <button type="submit">Wgraj</button>
-</form>
-
-<hr>
-<h3>Kody dostępu dla weterynarza</h3>
-<form action="/generate_code/{{ pet.id }}" method="POST">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-    <label>Ważność:</label>
-    <select name="expires_in">
-        <option value="1">1 godzina</option>
-        <option value="24" selected>24 godziny</option>
-        <option value="168">7 dni</option>
-    </select>
-    <button type="submit">Wygeneruj kod</button>
-</form>
-
-<ul>
-    {% for code in codes %}
-        <li>
-            <code>{{ code.code }}</code>
-            ({% if code.expires_at < now %}wygasł{% else %}ważny do {{ code.expires_at.strftime('%Y-%m-%d %H:%M') }} UTC{% endif %})
-            <form action="/revoke_code/{{ code.id }}" method="POST" style="display:inline;">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                <button type="submit">Odwołaj</button>
-            </form>
-        </li>
-    {% else %}
-        <li>Brak kodów.</li>
-    {% endfor %}
-</ul>
-
-<hr>
-<h3>Historia medyczna</h3>
-<ul>
-    {% for r in records %}
-        <li>
-            {{ r.date.strftime('%Y-%m-%d %H:%M') }}, lek. {{ r.vet.first_name }} {{ r.vet.last_name }}:
-            {{ r.diagnosis }}
-            {% if r.weight %} | waga: {{ r.weight }} kg{% endif %}
-            {% if r.temperature %} | temp.: {{ r.temperature }} °C{% endif %}
-        </li>
-    {% else %}
-        <li>Brak wpisów.</li>
-    {% endfor %}
-</ul>
+        <p class="muted-note">Brak wpisów w historii medycznej.</p>
+    {% endif %}
+</section>
 {% endblock %}

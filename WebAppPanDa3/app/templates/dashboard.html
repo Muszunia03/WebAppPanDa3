@@ -1,61 +1,118 @@
 {% extends "base.html" %}
-{% block title %}Panel główny{% endblock %}
+{% block title %}Panel główny — PanDa3{% endblock %}
 
 {% block content %}
-<h2>Panel Główny</h2>
-<p>Zalogowano jako: <strong>{{ current_user.email }}</strong>
-   (Rola: {{ 'Weterynarz' if current_user.role == 'vet' else 'Właściciel' }})</p>
-<hr>
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Panel Główny</h1>
+        <p class="page-subtitle">
+            Zalogowano jako <strong>{{ current_user.email }}</strong>
+            &bull;
+            {{ 'Weterynarz' if current_user.role == 'vet' else 'Właściciel' }}
+        </p>
+    </div>
+</div>
 
 {% if current_user.role == 'owner' %}
-    <h3>Lista Twoich zwierzaków:</h3>
-    <ul>
-        {% for pet in pets %}
-            <li>
-                {% if pet.image_filename %}
-                    <img src="{{ url_for('static', filename='avatars/' ~ pet.image_filename) }}" alt="" width="60">
-                {% endif %}
-                <a href="/pet/{{ pet.id }}"><strong>{{ pet.name }}</strong></a>
-                (Gatunek: {{ pet.species }})
-                <form action="/delete_pet/{{ pet.id }}" method="POST" style="display:inline;">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                    <button type="submit" onclick="return confirm('Na pewno usunąć tego zwierzaka?');">Usuń</button>
-                </form>
-            </li>
-        {% else %}
-            <li>Brak zwierzaków. Dodaj swojego pierwszego pupila!</li>
-        {% endfor %}
-    </ul>
+    <div class="dashboard-layout">
+        <section>
+            <div class="card-header">
+                <h2 class="card-title">Twoje zwierzaki ({{ pets|length }})</h2>
+            </div>
 
-    <h4>Dodaj nowego zwierzaka</h4>
-    <form action="/add_pet" method="POST" enctype="multipart/form-data">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            {% if pets %}
+                <div class="pets-grid">
+                    {% for pet in pets %}
+                        <article class="pet-card">
+                            <div class="pet-card-top">
+                                {% if pet.image_filename %}
+                                    <img class="avatar" src="{{ url_for('static', filename='avatars/' ~ pet.image_filename) }}" alt="{{ pet.name }}">
+                                {% else %}
+                                    <div class="avatar-placeholder" aria-hidden="true">{{ pet.name[0]|upper }}</div>
+                                {% endif %}
+                                <div class="pet-card-info">
+                                    <h3 class="pet-card-name">
+                                        <a href="/pet/{{ pet.id }}">{{ pet.name }}</a>
+                                    </h3>
+                                    <span class="badge badge-species">{{ pet.species }}</span>
+                                </div>
+                            </div>
 
-        <label>Imię zwierzaka:</label><br>
-        <input type="text" name="name" maxlength="100" required><br><br>
+                            <div class="pet-card-actions">
+                                <a href="/pet/{{ pet.id }}" class="btn btn-primary btn-sm">Otwórz kartotekę</a>
+                                <form action="/delete_pet/{{ pet.id }}" method="POST" class="inline-form" data-confirm="Na pewno usunąć tego zwierzaka wraz z dokumentami?">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn btn-danger-ghost btn-sm">Usuń</button>
+                                </form>
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">
+                    <p>Brak zwierzaków. Dodaj swojego pierwszego pupila w formularzu obok.</p>
+                </div>
+            {% endif %}
+        </section>
 
-        <label>Gatunek:</label><br>
-        <select name="species" required>
-            <option value="Pies">Pies</option>
-            <option value="Kot">Kot</option>
-            <option value="Królik">Królik</option>
-            <option value="Inne">Inne</option>
-        </select>
-        <input type="text" name="species_other" maxlength="50" placeholder="Jeśli Inne, wpisz gatunek"><br><br>
+        <aside class="card">
+            <div class="card-header">
+                <h2 class="card-title">Dodaj nowego zwierzaka</h2>
+            </div>
 
-        <label>Zdjęcie (opcjonalnie, JPG/PNG):</label><br>
-        <input type="file" name="pet_image" accept=".jpg,.jpeg,.png"><br><br>
+            <form action="/add_pet" method="POST" enctype="multipart/form-data">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-        <button type="submit">Dodaj do systemu</button>
-    </form>
+                <div class="form-group">
+                    <label for="pet-name">Imię zwierzaka</label>
+                    <input id="pet-name" type="text" name="name" maxlength="100" placeholder="Wpisz imię zwierzaka" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="pet-species">Gatunek</label>
+                    <select id="pet-species" name="species" required>
+                        <option value="Pies">Pies</option>
+                        <option value="Kot">Kot</option>
+                        <option value="Królik">Królik</option>
+                        <option value="Inne">Inne</option>
+                    </select>
+                </div>
+
+                <div class="form-group is-hidden" id="species-other-group">
+                    <label for="pet-species-other">Wpisz gatunek</label>
+                    <input id="pet-species-other" type="text" name="species_other" maxlength="50" placeholder="np. Szynszyla, Papuga">
+                </div>
+
+                <div class="form-group">
+                    <label for="pet-image">Zdjęcie (opcjonalnie)</label>
+                    <input id="pet-image" type="file" name="pet_image" accept=".jpg,.jpeg,.png">
+                    <span class="field-hint">Dozwolone formaty: JPG, PNG (maks. 5 MB).</span>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-block">Dodaj do systemu</button>
+            </form>
+        </aside>
+    </div>
 
 {% elif current_user.role == 'vet' %}
-    <h3>Panel Lekarza Weterynarii</h3>
-    <p>Wpisz kod dostępu otrzymany od właściciela zwierzaka:</p>
-    <form action="/vet/access" method="POST">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-        <input type="text" name="code" maxlength="16" required>
-        <button type="submit">Otwórz kartotekę</button>
-    </form>
+    <div class="card vet-access-card">
+        <div class="card-header">
+            <h2 class="card-title">Panel Lekarza Weterynarii</h2>
+        </div>
+        <p class="muted-note" style="margin-bottom: 1.25rem;">
+            Wpisz 16-znakowy kod dostępu otrzymany od właściciela, aby otworzyć kartotekę pacjenta i dodać wpis z wizyty.
+        </p>
+
+        <form action="/vet/access" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-group">
+                <label for="vet-code">Kod dostępu</label>
+                <input id="vet-code" class="code-input" type="text" name="code" maxlength="16" placeholder="np. a1b2c3d4e5f67890" autocomplete="off" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Otwórz kartotekę</button>
+        </form>
+    </div>
 {% endif %}
 {% endblock %}

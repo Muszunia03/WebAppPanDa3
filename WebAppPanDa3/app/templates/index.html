@@ -1,26 +1,37 @@
 {% extends "base.html" %}
-{% block title %}PanDa3{% endblock %}
+{% block title %}PanDa3 — Cyfrowa kartoteka medyczna zwierząt{% endblock %}
 
 {% block content %}
-<h1>Witaj w PanDa3!</h1>
-<p>System zarządzania historią medyczną zwierząt. Udostępniaj kartoteki lekarzom weterynarii za pomocą kodów jednorazowych.</p>
+<section class="hero">
+    <span class="hero-badge">Bezpieczna dokumentacja weterynaryjna</span>
+    <h1>Cała historia medyczna Twojego pupila w jednym miejscu.</h1>
+    <p>Przechowuj wyniki badań, diagnozy i dokumenty medyczne. Udostępniaj kartotekę wybranemu lekarzowi weterynarii za pomocą bezpiecznych, czasowych kodów dostępu.</p>
+    <div class="hero-actions">
+        {% if not current_user.is_authenticated %}
+            <a href="/register" class="btn btn-hero-primary">Załóż darmowe konto</a>
+            <a href="/login" class="btn btn-hero-secondary">Zaloguj się</a>
+        {% else %}
+            <a href="/dashboard" class="btn btn-hero-primary">Przejdź do panelu</a>
+        {% endif %}
+    </div>
+</section>
 
-{% if not current_user.is_authenticated %}
-    <p>
-        <a href="/login">Zaloguj się</a> |
-        <a href="/register">Zarejestruj się</a>
-    </p>
-{% else %}
-    <p><a href="/dashboard">Przejdź do panelu</a></p>
-{% endif %}
-
-<h2>Jak to działa?</h2>
-<ol>
-    <li>Dodaj dane i skany swojego zwierzaka.</li>
-    <li>Wygeneruj kod dostępu (1h / 24h / 7 dni).</li>
-    <li>Lekarz wpisuje kod, pobiera wyniki i dodaje wpis do historii.</li>
-</ol>
-
-<hr>
-<footer>© 2026 PanDa3 • Politechnika Śląska</footer>
+<h2 class="section-heading">Jak to działa?</h2>
+<div class="steps-grid">
+    <div class="step-card">
+        <div class="step-num">1</div>
+        <h3>Utwórz kartotekę zwierzaka</h3>
+        <p>Dodaj profil swojego pupila, wgraj zdjęcie oraz dotychczasowe wyniki badań i dokumenty w formacie PDF, JPG lub PNG.</p>
+    </div>
+    <div class="step-card">
+        <div class="step-num">2</div>
+        <h3>Wygeneruj czasowy kod</h3>
+        <p>Ustal ważność dostępu na 1 godzinę, 24 godziny lub 7 dni. W każdej chwili możesz ręcznie odwołać wygenerowany kod.</p>
+    </div>
+    <div class="step-card">
+        <div class="step-num">3</div>
+        <h3>Współpracuj z weterynarzem</h3>
+        <p>Lekarz wpisuje otrzymany kod, przegląda historię, pobiera załączniki i dopisuje diagnozę z wizyty bezpośrednio do kartoteki.</p>
+    </div>
+</div>
 {% endblock %}

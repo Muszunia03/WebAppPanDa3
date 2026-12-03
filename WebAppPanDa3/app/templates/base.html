@@ -4,33 +4,61 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}PanDa3{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 </head>
 <body>
-    <header>
-        <a href="/"><strong>PanDa3</strong></a>
-        {% if current_user.is_authenticated %}
-            <span>
-                {{ current_user.first_name }} {{ current_user.last_name }}
-                ({{ 'Lekarz' if current_user.role == 'vet' else 'Właściciel' }})
-            </span>
-            <form action="/logout" method="POST" style="display:inline;">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                <button type="submit">Wyloguj</button>
-            </form>
-        {% endif %}
+    <header class="navbar">
+        <div class="navbar-inner">
+            <a href="/" class="brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 5v14M5 12h14"/>
+                    </svg>
+                </span>
+                <span>PanDa3</span>
+            </a>
+
+            <nav class="nav-actions">
+                {% if current_user.is_authenticated %}
+                    <a href="/dashboard" class="nav-link">Panel</a>
+                    <span class="user-pill">
+                        <span>{{ current_user.first_name }} {{ current_user.last_name }}</span>
+                        <span class="badge {{ 'badge-vet' if current_user.role == 'vet' else 'badge-owner' }}">
+                            {{ 'Lekarz' if current_user.role == 'vet' else 'Właściciel' }}
+                        </span>
+                    </span>
+                    <form action="/logout" method="POST" class="inline-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-secondary btn-sm">Wyloguj</button>
+                    </form>
+                {% else %}
+                    <a href="/login" class="nav-link">Logowanie</a>
+                    <a href="/register" class="btn btn-primary btn-sm">Załóż konto</a>
+                {% endif %}
+            </nav>
+        </div>
     </header>
-    <hr>
 
-    {% with messages = get_flashed_messages() %}
-        {% if messages %}
-            <ul>
-            {% for message in messages %}
-                <li>{{ message }}</li>
-            {% endfor %}
-            </ul>
-        {% endif %}
-    {% endwith %}
+    <main class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="alerts" role="status">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category if category in ('success', 'error') else 'info' }}">
+                            <span>{{ message }}</span>
+                            <button type="button" class="alert-close" data-dismiss-alert aria-label="Zamknij">&times;</button>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
 
-    {% block content %}{% endblock %}
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="footer">
+        &copy; 2026 PanDa3 &bull; Cyfrowa kartoteka medyczna zwierząt &bull; Politechnika Śląska
+    </footer>
 </body>
 </html>

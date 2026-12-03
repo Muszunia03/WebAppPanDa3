@@ -1,42 +1,59 @@
 {% extends "base.html" %}
-{% block title %}Rejestracja{% endblock %}
+{% block title %}Rejestracja — PanDa3{% endblock %}
 
 {% block content %}
-<h1>Rejestracja</h1>
+<div class="auth-wrapper">
+    <div class="card">
+        <div class="auth-header">
+            <h1>Załóż konto</h1>
+            <p>Dołącz jako właściciel zwierzaka lub lekarz weterynarii</p>
+        </div>
 
-<form method="POST" action="/register">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <form method="POST" action="/register">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-    <p>
-        <label>Imię:<br>
-        <input type="text" name="first_name" maxlength="50" required></label>
-    </p>
-    <p>
-        <label>Nazwisko:<br>
-        <input type="text" name="last_name" maxlength="50" required></label>
-    </p>
-    <p>
-        <label>Email:<br>
-        <input type="email" name="email" maxlength="120" required></label>
-    </p>
-    <p>
-        <label>Hasło (min. 8 znaków, litera i cyfra):<br>
-        <input type="password" name="password" minlength="8" maxlength="128" required></label>
-    </p>
-    <p>
-        <label>Rola:<br>
-        <select name="role" required>
-            <option value="owner">Właściciel</option>
-            <option value="vet">Weterynarz</option>
-        </select></label>
-    </p>
-    <p>
-        <label>Numer PWZ (tylko dla weterynarza, 5-10 cyfr):<br>
-        <input type="text" name="pwz_number" maxlength="10"></label>
-    </p>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="reg-first-name">Imię</label>
+                    <input id="reg-first-name" type="text" name="first_name" maxlength="50" autocomplete="given-name" required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-last-name">Nazwisko</label>
+                    <input id="reg-last-name" type="text" name="last_name" maxlength="50" autocomplete="family-name" required>
+                </div>
+            </div>
 
-    <button type="submit">Zarejestruj się</button>
-</form>
+            <div class="form-group">
+                <label for="reg-email">Adres e-mail</label>
+                <input id="reg-email" type="email" name="email" maxlength="120" autocomplete="email" placeholder="jan@example.com" required>
+            </div>
 
-<p>Masz już konto? <a href="/login">Zaloguj się</a></p>
+            <div class="form-group">
+                <label for="reg-password">Hasło</label>
+                <input id="reg-password" type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+                <span class="field-hint">Od 8 do 128 znaków, co najmniej jedna litera i jedna cyfra.</span>
+            </div>
+
+            <div class="form-group">
+                <label for="reg-role">Rola konta</label>
+                <select id="reg-role" name="role" required>
+                    <option value="owner">Właściciel zwierzaka</option>
+                    <option value="vet">Lekarz weterynarii</option>
+                </select>
+            </div>
+
+            <div class="form-group is-hidden" id="pwz-group">
+                <label for="reg-pwz">Numer PWZ</label>
+                <input id="reg-pwz" type="text" name="pwz_number" maxlength="10" pattern="\d{5,10}" inputmode="numeric" placeholder="5–10 cyfr" data-digits-only>
+                <span class="field-hint">Wymagany dla lekarzy weterynarii (5–10 cyfr).</span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block">Utwórz konto</button>
+        </form>
+
+        <div class="auth-footer">
+            Masz już konto? <a href="/login">Zaloguj się</a>
+        </div>
+    </div>
+</div>
 {% endblock %}
