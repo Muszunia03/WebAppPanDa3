@@ -1,0 +1,55 @@
+services:
+  web:
+    image: panda3:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: panda3-web
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: "0.5"
+    mem_limit: 256m
+    pids_limit: 64
+    tmpfs:
+      - /tmp
+    ports:
+      - "127.0.0.1:5000:5000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=5000
+      - DEBUG=False
+      - SECRET_KEY=${SECRET_KEY:-}
+      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-False}
+      - DATABASE_URI=sqlite:////app/app/instance/panda3.db
+    volumes:
+      - panda3_instance:/app/app/instance
+      - panda3_uploads:/app/app/uploads
+      - panda3_avatars:/app/app/static/avatars
+    networks:
+      - panda3_net
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=3)"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  panda3_instance:
+  panda3_uploads:
+  panda3_avatars:
+
+networks:
+  panda3_net:
+    driver: bridge
